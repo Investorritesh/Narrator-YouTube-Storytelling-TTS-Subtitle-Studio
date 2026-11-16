@@ -1,0 +1,20 @@
+services:
+  narrator:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: narrator-tts:latest
+    container_name: narrator_tts_studio
+    ports:
+      - "7860:7860"
+    environment:
+      - PORT=7860
+      - SERVER_NAME=0.0.0.0
+      - GRADIO_SHARE=false
+    volumes:
+      # Persist generated audio and subtitles on host
+      - ./out:/app/out
+      # Persist chunk cache across container restarts
+      - ./.cache_tts:/app/.cache_tts
+    restart: unless-stopped
+

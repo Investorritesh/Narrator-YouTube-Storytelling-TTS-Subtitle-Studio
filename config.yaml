@@ -1,0 +1,30 @@
+# Default Configuration for Narrator TTS
+engine: "edge"
+voice: "hi-IN-MadhurNeural"
+rate: "+0%"
+pitch: "+0Hz"
+volume: "+0%"
+
+# Pauses (milliseconds)
+sentence_pause_ms: 300
+paragraph_pause_ms: 600
+
+# Chunking constraints
+max_chars: 600
+min_sentences_per_chunk: 1
+max_sentences_per_chunk: 4
+
+# Edge-TTS concurrency and resilience
+concurrency: 3
+retry_attempts: 3
+retry_delay_seconds: 1.5
+
+# Audio processing
+target_lufs: -16.0
+output_format: "mp3"
+bitrate: "192k"
+sample_rate: 24000
+
+# Caching
+cache_dir: ".cache_tts"
+
