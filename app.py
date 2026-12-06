@@ -1,9 +1,8 @@
-"""Top-level deployment entry point for Narrator TTS Studio.
+"""Top-level deployment entry point for KathaVox Studio (By DevRitesh).
 
 Used by Hugging Face Spaces, Render, Railway, Docker, and standard PaaS platforms.
 """
 
-import os
 import sys
 from pathlib import Path
 
@@ -17,5 +16,4 @@ from narrator.app_gradio import build_app, launch
 app = build_app()
 
 if __name__ == "__main__":
-    launch()
-
+    launch(app_instance=app)

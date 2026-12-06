@@ -1,15 +1,21 @@
-# Production Dockerfile for Narrator TTS Studio
+# Production Dockerfile for KathaVox Studio (By DevRitesh)
 FROM python:3.11-slim
 
 # Set environment variables
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
+    GRADIO_ANALYTICS_ENABLED=False \
     PORT=7860 \
     SERVER_NAME=0.0.0.0
 
-# Install system dependencies (ffmpeg is essential for audio merging & normalization)
+# Install system dependencies:
+# - ffmpeg: audio merging, format export & loudness normalization
+# - espeak-ng / libespeak1: phonemizer & offline TTS support for Kokoro-82M and pyttsx3
+# - curl / ca-certificates: healthchecks & HTTPS downloads
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
+    espeak-ng \
+    libespeak1 \
     ca-certificates \
     curl \
     && rm -rf /var/lib/apt/lists/*
@@ -19,7 +25,7 @@ RUN useradd -m -u 1000 appuser
 
 WORKDIR /app
 
-# Install Python dependencies first for caching
+# Install Python dependencies first for layer caching
 COPY --chown=appuser:appuser requirements.txt .
 RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r requirements.txt
@@ -35,9 +41,8 @@ USER appuser
 EXPOSE 7860
 
 # Container healthcheck
-HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=10s --start-period=20s --retries=3 \
     CMD curl -f http://127.0.0.1:${PORT:-7860}/ || exit 1
 
-# Start the application
+# Start KathaVox Studio
 CMD ["python", "app.py"]
-

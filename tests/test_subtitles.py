@@ -46,6 +46,16 @@ def test_generate_srt_content() -> None:
     assert "2\n00:00:02,800 --> 00:00:05,000\nहवा सनसनाने लगी।" in srt
 
 
+def test_generate_srt_clamps_overlap() -> None:
+    cues = [
+        SubtitleCue(start_ms=1000, end_ms=3050, text="पहला वाक्य।"),
+        SubtitleCue(start_ms=3000, end_ms=5000, text="दूसरा वाक्य।"),
+    ]
+    srt = generate_srt_content(cues)
+    assert "00:00:01,000 --> 00:00:03,000" in srt
+    assert "00:00:03,000 --> 00:00:05,000" in srt
+
+
 def test_save_srt_file(tmp_path) -> None:
     cues = [SubtitleCue(start_ms=0, end_ms=1000, text="नमस्ते दुनिया")]
     out_file = tmp_path / "test.srt"

@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KathaVox Studio — By DevRitesh</title>
+  <style>
+    :root {
+      --bg: #0b0f1e;
+      --surface: #131933;
+      --border: rgba(129, 140, 248, 0.25);
+      --accent: #6366f1;
+      --accent-hover: #4f46e5;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100%;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 18px;
+      background: linear-gradient(90deg, #161b3a 0%, #1e1b4b 100%);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.05rem;
+    }
+    .brand-tag {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: rgba(99, 102, 241, 0.22);
+      border: 1px solid rgba(129, 140, 248, 0.4);
+      color: #c7d2fe;
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid var(--border);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--warn);
+    }
+    .dot.live { background: var(--ok); }
+    .btn {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-decoration: none;
+      transition: background 0.15s ease;
+    }
+    .btn:hover { background: rgba(255, 255, 255, 0.14); }
+    .btn-primary {
+      background: var(--accent);
+      border-color: transparent;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+
+    .main-area {
+      position: relative;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: #0f172a;
+    }
+    .setup-card {
+      margin: auto;
+      max-width: 620px;
+      width: 92%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    .setup-card h2 { margin: 0 0 8px 0; font-size: 1.45rem; }
+    .setup-card p { color: var(--muted); line-height: 1.55; font-size: 0.94rem; }
+    .input-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+      flex-wrap: wrap;
+    }
+    input[type="url"] {
+      flex: 1;
+      min-width: 220px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0b0f1e;
+      color: var(--text);
+      font-size: 0.92rem;
+    }
+    .hint {
+      margin-top: 14px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      background: rgba(15, 23, 42, 0.6);
+      padding: 10px 12px;
+      border-radius: 8px;
+      border-left: 3px solid var(--accent);
+    }
+    code { color: #a5b4fc; }
+    .footer {
+      text-align: center;
+      padding: 7px 12px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      background: #090d1a;
+      border-top: 1px solid var(--border);
+    }
+    .footer strong { color: #818cf8; }
+    .hidden { display: none !important; }
+  </style>
+  <script src="./config.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span>🎙️ KathaVox Studio</span>
+        <span class="brand-tag">AI Storytelling &amp; Subtitles</span>
+      </div>
+      <div class="controls">
+        <span class="status-pill"><span id="dot" class="dot"></span><span id="statusText">Not connected</span></span>
+        <button id="changeUrlBtn" class="btn hidden" type="button">Change Backend</button>
+        <a id="openTabBtn" class="btn btn-primary hidden" href="#" target="_blank" rel="noopener">Open Direct ↗</a>
+      </div>
+    </header>
+
+    <main class="main-area">
+      <div id="setupPanel" class="setup-card">
+        <h2>Connect Your Render Backend</h2>
+        <p>
+          This Vercel frontend connects directly to your <strong>KathaVox Studio</strong> Docker service running on
+          <strong>Render</strong> (with FFmpeg, Edge Neural TTS, Kokoro-82M, and Google TTS).
+        </p>
+        <div class="input-row">
+          <input id="backendInput" type="url" placeholder="https://kathavox-studio.onrender.com" />
+          <button id="connectBtn" class="btn btn-primary" type="button">Launch Studio</button>
+        </div>
+        <div class="hint">
+          <strong>Tip for permanent setup:</strong> Set <code>window.KATHAVOX_BACKEND_URL</code> inside
+          <code>vercel_site/config.js</code> to your Render URL and redeploy to auto-connect for all visitors.
+        </div>
+      </div>
+
+      <iframe id="studioFrame" class="hidden" title="KathaVox Studio" allow="autoplay; microphone; clipboard-write"></iframe>
+    </main>
+
+    <footer class="footer">
+      <strong>KathaVox Studio</strong> &bull; AI Storytelling Voice &amp; Subtitle Studio &bull; <strong>By DevRitesh</strong>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = "kathavox_render_backend_url";
+      const params = new URLSearchParams(window.location.search);
+      const fromQuery = params.get("backend");
+      const fromConfig = (window.KATHAVOX_BACKEND_URL || "").trim();
+      const fromStorage = (localStorage.getItem(STORAGE_KEY) || "").trim();
+
+      const setupPanel = document.getElementById("setupPanel");
+      const studioFrame = document.getElementById("studioFrame");
+      const backendInput = document.getElementById("backendInput");
+      const connectBtn = document.getElementById("connectBtn");
+      const changeUrlBtn = document.getElementById("changeUrlBtn");
+      const openTabBtn = document.getElementById("openTabBtn");
+      const statusText = document.getElementById("statusText");
+      const dot = document.getElementById("dot");
+
+      function normalizeUrl(raw) {
+        let u = (raw || "").trim().replace(/\/+$/, "");
+        if (u && !/^https?:\/\//i.test(u)) u = "https://" + u;
+        return u;
+      }
+
+      async function wakeAndLoad(url) {
+        if (!url) return;
+        localStorage.setItem(STORAGE_KEY, url);
+        setupPanel.classList.add("hidden");
+        studioFrame.classList.remove("hidden");
+        changeUrlBtn.classList.remove("hidden");
+        openTabBtn.classList.remove("hidden");
+        openTabBtn.href = url;
+
+        dot.classList.remove("live");
+        statusText.textContent = "Waking Render backend...";
+
+        try {
+          await fetch(url + "/", { mode: "no-cors", cache: "no-store" });
+          dot.classList.add("live");
+          statusText.textContent = "Connected to Render";
+        } catch (err) {
+          statusText.textContent = "Connecting (Render may be booting)...";
+        }
+        studioFrame.src = url;
+      }
+
+      connectBtn.addEventListener("click", () => {
+        const clean = normalizeUrl(backendInput.value);
+        if (!clean) return;
+        wakeAndLoad(clean);
+      });
+
+      backendInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") connectBtn.click();
+      });
+
+      changeUrlBtn.addEventListener("click", () => {
+        studioFrame.src = "about:blank";
+        studioFrame.classList.add("hidden");
+        setupPanel.classList.remove("hidden");
+        dot.classList.remove("live");
+        statusText.textContent = "Enter Render URL";
+      });
+
+      const initialUrl = normalizeUrl(fromQuery || fromConfig || fromStorage);
+      if (initialUrl) {
+        backendInput.value = initialUrl;
+        wakeAndLoad(initialUrl);
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,5 +1,9 @@
-# Core requirements
+# Core requirements — KathaVox Studio (By DevRitesh)
 edge-tts>=7.0.0
+kokoro-onnx>=0.4.0
+gTTS>=2.5.0
+pyttsx3>=2.90
+scipy>=1.10.0
 pydub>=0.25.1
 pyyaml>=6.0.0
 tqdm>=4.65.0
@@ -8,8 +12,8 @@ imageio-ffmpeg>=0.4.8
 pytest>=7.0.0
 pytest-asyncio>=0.21.0
 
-# Optional requirements for Parler-TTS (Hugging Face Indic-Parler-TTS)
+# Optional requirements for Parler-TTS (Hugging Face Indic-Parler-TTS GPU)
 # transformers>=4.40.0
+# parler-tts>=0.2.2
 # torch>=2.1.0
-# scipy>=1.10.0
-
+# soundfile>=0.12.0

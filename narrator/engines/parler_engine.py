@@ -1,17 +1,35 @@
 """Parler TTS Engine for Indian languages using ai4bharat/indic-parler-tts.
 
-Loads PyTorch and Transformers lazily so the project functions seamlessly
-when only edge-tts is used. Auto-detects CUDA and provides CPU fallback with clear warnings.
+Loads PyTorch and Transformers/parler_tts lazily so the project functions seamlessly
+when only lightweight engines are used. Auto-detects CUDA and provides CPU fallback with clear warnings.
 """
 
 import logging
+import os
 from pathlib import Path
+import tempfile
 from typing import Any, Dict, List, Optional, Tuple
 
+from narrator.audio import load_audio_segment, setup_pydub
 from narrator.engines.base import TTSEngine
 from narrator.subtitles import SubtitleCue, estimate_sentence_cues
 
 logger = logging.getLogger(__name__)
+
+PARLER_VOICES: Dict[str, Tuple[str, str]] = {
+    "indic-parler-female": (
+        "Indic Parler - Expressive Storyteller (Female)",
+        "A clear, warm, expressive female speaker narrates a mystery story with natural pauses.",
+    ),
+    "indic-parler-male": (
+        "Indic Parler - Deep Storyteller (Male)",
+        "A deep, authoritative male speaker narrates a dramatic thriller story cleanly.",
+    ),
+    "indic-parler-calm": (
+        "Indic Parler - Calm Documentary (Neutral)",
+        "A calm, measured, studio-quality speaker narrates clearly with very clear audio.",
+    ),
+}
 
 
 class ParlerTTSEngine(TTSEngine):
@@ -22,12 +40,19 @@ class ParlerTTSEngine(TTSEngine):
     def __init__(
         self,
         model_id: str = DEFAULT_MODEL,
-        voice_description: str = "A clear and expressive female speaker narrates a mystery story.",
+        voice: str = "indic-parler-female",
+        voice_description: Optional[str] = None,
         device: Optional[str] = None,
     ):
         super().__init__(name="parler")
         self.model_id = model_id
-        self.voice_description = voice_description
+        self.voice = voice
+        if voice_description:
+            self.voice_description = voice_description
+        else:
+            self.voice_description = PARLER_VOICES.get(
+                voice, PARLER_VOICES["indic-parler-female"]
+            )[1]
         self.requested_device = device
 
         # Internal state for lazy loading
@@ -37,16 +62,16 @@ class ParlerTTSEngine(TTSEngine):
         self._device = None
 
     def _ensure_dependencies(self) -> None:
-        """Verify that torch and transformers are installed."""
+        """Verify that torch and transformers/parler_tts are installed."""
         try:
             import torch  # noqa: F401
             import transformers  # noqa: F401
         except ImportError as e:
             raise ImportError(
-                "ParlerTTSEngine requires PyTorch and Hugging Face Transformers.\n"
+                "ParlerTTSEngine requires PyTorch, Transformers, and parler-tts.\n"
                 "To enable Indic-Parler-TTS, run:\n"
-                "    pip install torch transformers soundfile scipy\n"
-                "If you are on a GPU server (Google Colab / Kaggle), ensure CUDA is available."
+                "    pip install torch transformers parler-tts soundfile scipy\n"
+                "For best speed, run on a GPU (e.g. Google Colab / Kaggle)."
             ) from e
 
     def _load_model(self) -> None:
@@ -58,7 +83,6 @@ class ParlerTTSEngine(TTSEngine):
         import torch
         from transformers import AutoTokenizer
 
-        # Device selection and warning
         if self.requested_device:
             self._device = self.requested_device
         else:
@@ -69,31 +93,38 @@ class ParlerTTSEngine(TTSEngine):
                 self._device = "cpu"
                 logger.warning(
                     "CUDA is not available! ParlerTTSEngine is running on CPU. "
-                    "Synthesis will be significantly slower. For best results, use a GPU (e.g. Google Colab / Kaggle)."
+                    "Synthesis will be significantly slower. For best results, use a GPU."
                 )
 
         logger.info(f"Loading Indic-Parler-TTS model '{self.model_id}' onto {self._device}...")
 
         try:
-            # Try importing ParlerTTSForConditionalGeneration
-            from transformers import ParlerTTSForConditionalGeneration
+            try:
+                from parler_tts import ParlerTTSForConditionalGeneration  # type: ignore
+            except ImportError:
+                from transformers import ParlerTTSForConditionalGeneration  # type: ignore
 
             self._model = ParlerTTSForConditionalGeneration.from_pretrained(self.model_id).to(self._device)
             self._tokenizer = AutoTokenizer.from_pretrained(self.model_id)
-            self._description_tokenizer = AutoTokenizer.from_pretrained(self._model.config.text_encoder._name_or_path)
+            self._description_tokenizer = AutoTokenizer.from_pretrained(
+                self._model.config.text_encoder._name_or_path
+            )
         except Exception as e:
             raise RuntimeError(
                 f"Failed to load Parler-TTS model '{self.model_id}': {e}. "
-                "Ensure internet access to Hugging Face or specify a local model path."
+                "Ensure 'parler-tts' is installed and Hugging Face is reachable."
             ) from e
 
     def synthesize(self, text: str, out_path: str) -> None:
         """Synthesize text using Indic-Parler-TTS and export to out_path."""
         self._load_model()
+        import numpy as np
+        import scipy.io.wavfile as wav
         import torch
 
         out = Path(out_path)
         out.parent.mkdir(parents=True, exist_ok=True)
+        fmt = out.suffix.lstrip(".").lower() or "mp3"
 
         prompt_input_ids = self._description_tokenizer(
             self.voice_description, return_tensors="pt"
@@ -109,15 +140,24 @@ class ParlerTTSEngine(TTSEngine):
         audio_arr = generation.cpu().numpy().squeeze()
         sample_rate = self._model.config.sampling_rate
 
-        # Save audio using soundfile or scipy
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
+            tmp_wav = tmp.name
+
         try:
-            import soundfile as sf
-            sf.write(str(out), audio_arr, sample_rate)
-        except ImportError:
-            import scipy.io.wavfile as wav
-            import numpy as np
-            int_audio = (audio_arr * 32767).astype(np.int16)
-            wav.write(str(out), sample_rate, int_audio)
+            int_audio = (np.clip(audio_arr, -1.0, 1.0) * 32767).astype(np.int16)
+            wav.write(tmp_wav, sample_rate, int_audio)
+            if fmt == "wav":
+                Path(tmp_wav).replace(out)
+            else:
+                setup_pydub()
+                seg = load_audio_segment(tmp_wav)
+                seg.export(str(out), format=fmt, bitrate="192k" if fmt == "mp3" else None)
+        finally:
+            if os.path.exists(tmp_wav):
+                try:
+                    os.remove(tmp_wav)
+                except OSError:
+                    pass
 
     def synthesize_chunk(
         self,
@@ -127,8 +167,6 @@ class ParlerTTSEngine(TTSEngine):
     ) -> Tuple[str, int, List[SubtitleCue]]:
         """Synthesize chunk and calculate estimated subtitle cues."""
         self.synthesize(text, out_path)
-
-        from narrator.audio import load_audio_segment
 
         seg = load_audio_segment(out_path)
         duration_ms = len(seg)
@@ -141,14 +179,10 @@ class ParlerTTSEngine(TTSEngine):
         """List indicative voice description presets."""
         return [
             {
-                "ShortName": "indic-parler-female",
-                "FriendlyName": "Indic Parler - Expressive Storyteller (Female)",
-                "Description": "A clear, warm, expressive female voice narrating a mystery tale.",
-            },
-            {
-                "ShortName": "indic-parler-male",
-                "FriendlyName": "Indic Parler - Deep Storyteller (Male)",
-                "Description": "A deep, authoritative male voice narrating a dramatic thriller.",
-            },
+                "ShortName": voice_id,
+                "FriendlyName": label,
+                "Description": desc,
+                "Locale": "hi-IN",
+            }
+            for voice_id, (label, desc) in PARLER_VOICES.items()
         ]
-

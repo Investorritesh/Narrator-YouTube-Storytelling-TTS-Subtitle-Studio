@@ -16,4 +16,7 @@ venv
 .env
 README.md
 DEPLOYMENT.md
+vercel.json
+vercel_site
+render.yaml
 

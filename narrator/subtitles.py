@@ -118,14 +118,31 @@ def generate_srt_content(cues: List[SubtitleCue]) -> str:
     if not cues:
         return ""
 
-    # Sort cues by start timestamp
-    sorted_cues = sorted(cues, key=lambda c: (c.start_ms, c.end_ms))
-    blocks: List[str] = []
+    # Filter empty cues and sort chronologically
+    valid_cues = [
+        SubtitleCue(start_ms=c.start_ms, end_ms=c.end_ms, text=c.text.strip())
+        for c in cues
+        if c.text and c.text.strip()
+    ]
+    if not valid_cues:
+        return ""
 
-    for idx, cue in enumerate(sorted_cues, start=1):
-        if not cue.text.strip():
-            continue
-        blocks.append(cue.to_srt_block(idx))
+    valid_cues.sort(key=lambda c: (c.start_ms, c.end_ms))
+
+    # Clamp overlapping cue end timestamps so video editors never reject or flicker captions
+    for i in range(len(valid_cues) - 1):
+        curr = valid_cues[i]
+        nxt = valid_cues[i + 1]
+        if curr.end_ms > nxt.start_ms:
+            if nxt.start_ms > curr.start_ms:
+                curr.end_ms = nxt.start_ms
+            else:
+                nxt.start_ms = curr.end_ms
+                nxt.end_ms = max(nxt.start_ms + 100, nxt.end_ms)
+
+    blocks: List[str] = [
+        cue.to_srt_block(idx) for idx, cue in enumerate(valid_cues, start=1)
+    ]
 
     return "\n".join(blocks).strip() + "\n"
 

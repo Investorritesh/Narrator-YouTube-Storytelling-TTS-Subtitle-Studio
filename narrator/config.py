@@ -50,7 +50,7 @@ class NarratorConfig:
         if self.retry_attempts < 1:
             raise ValueError("retry_attempts must be at least 1")
 
-        valid_engines = {"edge", "parler", "kokoro"}
+        valid_engines = {"edge", "parler", "kokoro", "gtts", "offline"}
         if self.engine.lower() not in valid_engines:
             raise ValueError(f"Unknown engine '{self.engine}'. Must be one of {valid_engines}")
 

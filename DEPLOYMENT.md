@@ -1,6 +1,8 @@
-# 🚀 Deployment Guide for Narrator TTS Studio
+# 🚀 Deployment Guide for KathaVox Studio
 
-This guide explains how to deploy Narrator TTS Studio across different cloud platforms and container environments.
+> **By DevRitesh**
+
+This guide explains how to deploy **KathaVox Studio** across cloud platforms and container environments.
 
 ---
 
@@ -22,7 +24,7 @@ Hugging Face Spaces provides free hosting for Gradio apps with built-in HTTPS an
 ### Step-by-Step:
 1. Go to [huggingface.co/new-space](https://huggingface.co/new-space).
 2. Set:
-   - **Space Name:** `narrator-tts-studio` (or your choice)
+   - **Space Name:** `kathavox-studio` (or your choice)
    - **License:** `mit`
    - **Space SDK:** Select **Gradio**
    - **Space Hardware:** Select **Free (2 vCPU · 16 GB RAM)**
@@ -34,8 +36,8 @@ Hugging Face Spaces provides free hosting for Gradio apps with built-in HTTPS an
 4. **Automatic Detection:**
    - Hugging Face automatically detects:
      - `app.py`: Entry point
-     - `packages.txt`: Installs `ffmpeg`
-     - `requirements.txt`: Installs Python libraries
+     - `packages.txt`: Installs `ffmpeg`, `espeak-ng`, and `libespeak1`
+     - `requirements.txt`: Installs Python libraries (`edge-tts`, `kokoro-onnx`, `gTTS`, `pyttsx3`, `gradio`, `pydub`)
 5. Within 2 minutes, your Space will be building and live at:
    `https://huggingface.co/spaces/<YOUR-USERNAME>/<YOUR-SPACE-NAME>`
 
@@ -76,20 +78,29 @@ docker run -d \
 
 ---
 
-## Option 3: Deploy to Render (Cloud Web Service)
+## Option 3: Deploy with Render (Backend) + Vercel (Frontend)
 
-1. Create a free account at [render.com](https://render.com).
-2. Click **New +** → **Web Service**.
-3. Connect your GitHub repository.
-4. Configure settings:
-   - **Name:** `narrator-tts`
-   - **Environment:** `Docker` (Render automatically uses the included `Dockerfile`)
-   - **Branch:** `main`
-   - **Instance Type:** `Free` (or Starter for higher concurrency)
-5. Add Environment Variables:
-   - `PORT`: `10000` (Render will set this automatically)
-   - `SERVER_NAME`: `0.0.0.0`
-6. Click **Deploy Web Service**.
+> **Why Render + Vercel?**
+> - **Render** runs the full Python + `ffmpeg` + `espeak-ng` + Kokoro-82M + Edge-TTS + Gradio backend (`Dockerfile` + `render.yaml`).
+> - **Vercel** has a 250 MB serverless bundle limit and does not include system `ffmpeg` / `espeak-ng` binaries or long-running Gradio WebSockets. Instead, Vercel hosts the lightweight branded studio portal (`vercel_site/` via `vercel.json`) on a fast global CDN (e.g. `https://kathavox-studio.vercel.app`) that connects seamlessly to your Render backend.
+
+### Step A: Deploy Backend to Render (using `render.yaml` or Docker)
+1. Push your code to GitHub (`git push origin main`).
+2. Log in to [render.com](https://render.com).
+3. **Recommended (Blueprint):** Click **New +** → **Blueprint**, select your GitHub repository — Render automatically reads `render.yaml` and deploys the `kathavox-studio` Docker service!
+   *(Or manually: **New +** → **Web Service** → Connect GitHub repo → Environment: **Docker** → Instance Type: **Free**).*
+4. Wait ~3–5 minutes for the Docker build to finish. Copy your live Render URL, e.g.:
+   `https://kathavox-studio.onrender.com`
+
+### Step B: Deploy Frontend Portal to Vercel
+1. *(Optional, for auto-connect for all visitors)* Open `vercel_site/config.js` and set your Render URL:
+   ```js
+   window.KATHAVOX_BACKEND_URL = "https://kathavox-studio.onrender.com";
+   ```
+   Then commit and push to GitHub. *(Or leave it blank and enter the URL in the browser UI — it saves automatically in `localStorage`.)*
+2. Go to [vercel.com/new](https://vercel.com/new) and import your GitHub repository.
+3. Keep **Framework Preset:** `Other` (Vercel automatically reads `vercel.json` and deploys `vercel_site/`).
+4. Click **Deploy**! Within ~15 seconds, your Vercel URL (e.g. `https://kathavox-studio.vercel.app`) will be live and connected to Render.
 
 ---
 
@@ -111,7 +122,7 @@ For hosting on a cloud VPS (DigitalOcean Droplet, AWS EC2, Hetzner, Linode):
 
 1. **Install System Dependencies:**
    ```bash
-   sudo apt update && sudo apt install -y python3-pip python3-venv ffmpeg git
+   sudo apt update && sudo apt install -y python3-pip python3-venv ffmpeg espeak-ng libespeak1 git
    ```
 
 2. **Clone & Setup Environment:**
@@ -183,4 +194,8 @@ For hosting on a cloud VPS (DigitalOcean Droplet, AWS EC2, Hetzner, Linode):
 | `SERVER_NAME` | `0.0.0.0` | Host interface to bind (`0.0.0.0` listens on all network interfaces). |
 | `GRADIO_SHARE` | `false` | Set to `true` to generate a public 72-hour `gradio.live` tunnel link. |
 | `GRADIO_ANALYTICS_ENABLED` | `False` | Disables telemetry requests for faster offline/sandbox startup. |
+
+---
+
+**By DevRitesh**
 

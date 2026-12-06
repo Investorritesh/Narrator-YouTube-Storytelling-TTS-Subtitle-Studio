@@ -1,5 +1,5 @@
 ---
-title: Narrator TTS Studio
+title: KathaVox Studio
 emoji: 🎙️
 colorFrom: indigo
 colorTo: blue
@@ -10,7 +10,9 @@ pinned: false
 license: mit
 ---
 
-# 🎙️ Narrator: YouTube Storytelling TTS & Subtitle Studio
+# 🎙️ KathaVox Studio: YouTube Storytelling TTS & Subtitle Studio
+
+> **By DevRitesh**
 
 A production-quality, open-source Text-to-Speech (TTS) narration engine built for YouTube storytelling channels, documentary creators, and audiobook narrators. 
 
@@ -28,10 +30,12 @@ Takes script text (Hindi, English, or mixed Hinglish), performs intelligent clea
 - **Loudness Normalization:** Normalizes final audio to **-16 LUFS** (YouTube/podcast broadcast standard).
 - **Synchronized Subtitles (SRT):** Extracts native speech boundary events from Edge-TTS or estimates timing with pause compensation, producing CapCut-compatible `.srt` captions.
 - **Interruption & Resume Caching:** Synthesized chunks are cached via SHA-256 hash. If network drops or a job is re-run, completed chunks are skipped instantly.
-- **Pluggable Architecture:**
-  1. `EdgeTTSEngine` (Default): High-quality Microsoft neural voices (`hi-IN-MadhurNeural`, `hi-IN-SwaraNeural`, `en-IN-NeerjaNeural`, `en-US-GuyNeural`). Supports async concurrency and exponential backoff retry.
-  2. `ParlerTTSEngine` (Optional): AI4Bharat Indic-Parler-TTS model via Hugging Face Transformers. Lazily loaded (torch is only imported when used), auto-detects CUDA GPU with CPU fallback.
-  3. `KokoroEngine` (Stub): Ready for future Kokoro-82M open-weight model integration.
+- **Pluggable Working Engines:**
+  1. `EdgeTTSEngine` (`edge`, Default): High-quality Microsoft neural voices (`hi-IN-MadhurNeural`, `hi-IN-SwaraNeural`, `en-IN-NeerjaExpressiveNeural`, `en-US-AndrewMultilingualNeural`, `en-US-AvaMultilingualNeural`, `en-GB-RyanNeural`, and more). Supports async concurrency and exponential backoff retry.
+  2. `KokoroEngine` (`kokoro`): Local Kokoro-82M neural ONNX runtime (`hf_alpha`, `hm_omega`, `af_heart`, `am_adam`, `bf_emma`, `bm_george`) with zero GPU required.
+  3. `GTTSEngine` (`gtts`): Fast, lightweight Google TTS supporting Hindi and multiple English accents.
+  4. `OfflineTTSEngine` (`offline`): 100% offline OS native speech synthesizer (`pyttsx3`).
+  5. `ParlerTTSEngine` (`parler`, Optional GPU): AI4Bharat Indic-Parler-TTS model via Hugging Face (`torch` lazily loaded).
 - **Dual Interfaces:** Full-featured CLI and modern **Gradio Web Studio**.
 
 ---
@@ -56,8 +60,10 @@ voice gen model/
 │       ├── __init__.py      # Engine registry & factory
 │       ├── base.py          # Abstract TTSEngine base class & SubtitleCue
 │       ├── edge_engine.py   # Async EdgeTTSEngine with concurrency & retry
-│       ├── parler_engine.py # Indic-Parler-TTS (lazy torch, CUDA auto-detect)
-│       └── kokoro_engine.py # Kokoro-82M future stub
+│       ├── kokoro_engine.py # Local Kokoro-82M ONNX neural engine
+│       ├── gtts_engine.py   # Google Speech TTS engine
+│       ├── offline_engine.py# Offline OS speech engine (pyttsx3)
+│       └── parler_engine.py # Indic-Parler-TTS (lazy torch, CUDA auto-detect)
 ├── tests/
 │   ├── test_cleaner.py      # Cleaner tests (Devanagari, abbreviations, punctuation)
 │   ├── test_chunker.py      # Chunker tests (danda, max_chars, paragraphs, mixed)
@@ -243,5 +249,9 @@ pytest
 - **Edge-TTS:** Utilizes the open-source `edge-tts` Python library, which communicates with Microsoft Edge's speech services. It is provided for research, personal, and content creation workflows.
 - **Indic-Parler-TTS:** Built by AI4Bharat and Hugging Face, released under the **Apache 2.0 License**.
 - **Kokoro-82M:** Open-weight model released under the **Apache 2.0 License**.
-- **Narrator Tool:** Released under the **MIT License**.
+- **KathaVox Studio:** Released under the **MIT License**.
+
+---
+
+**By DevRitesh**
 

@@ -1,4 +1,7 @@
-"""Interactive Gradio Web UI for Narrator TTS."""
+"""KathaVox Studio — Professional Gradio Web UI for AI Storytelling & Subtitles.
+
+By DevRitesh.
+"""
 
 import os
 import sys
@@ -12,32 +15,219 @@ if _root not in sys.path:
 os.environ.setdefault("GRADIO_ANALYTICS_ENABLED", "False")
 
 import logging
-import os
-from pathlib import Path
-import tempfile
-from typing import Any, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import gradio as gr
 
+from narrator.chunker import split_into_sentences
+from narrator.cleaner import clean_text
 from narrator.config import NarratorConfig
+from narrator.engines import (
+    get_available_engines,
+    get_engine,
+    get_voices_for_engine,
+)
 from narrator.pipeline import NarrationPipeline
 
 logger = logging.getLogger(__name__)
 
-POPULAR_VOICES = [
-    ("hi-IN-MadhurNeural (Hindi Male - Natural Narrator)", "hi-IN-MadhurNeural"),
-    ("hi-IN-SwaraNeural (Hindi Female - Expressive Storyteller)", "hi-IN-SwaraNeural"),
-    ("en-IN-NeerjaNeural (Indian English Female - Professional)", "en-IN-NeerjaNeural"),
-    ("en-IN-PrabhatNeural (Indian English Male - Clear Accent)", "en-IN-PrabhatNeural"),
-    ("en-US-GuyNeural (US English Male - Deep Documentary)", "en-US-GuyNeural"),
-    ("en-US-JennyNeural (US English Female - Clear & Engaging)", "en-US-JennyNeural"),
-]
+APP_NAME = "KathaVox Studio"
+APP_TAGLINE = "Pro AI Storytelling Voice & Subtitle Studio"
 
-SAMPLE_STORY_HINDI = """पुराने शहर की एक सुनसान हवेली में, आधी रात को अजीब सी रोशनी दिखाई देती थी।
-गाँव के लोग कहते थे कि उस हवेली में कोई नहीं रहता, फिर भी हर रात किसी के चलने की आहट आती थी।
+ENGINE_DETAILS: Dict[str, str] = {
+    "edge": (
+        "🟢 **Edge Neural TTS (Active):** Studio-grade Microsoft neural voices. "
+        "Supports **Hindi, English & Hinglish**, native sentence timestamps, speed, pitch, and volume."
+    ),
+    "kokoro": (
+        "🟢 **Kokoro-82M Neural (Active):** Fast local ONNX neural model (no GPU required). "
+        "Supports **Hindi & English** natural narration offline after first model load."
+    ),
+    "gtts": (
+        "🟢 **Google Speech TTS (Active):** Lightweight, reliable online synthesizer. "
+        "Supports **Hindi & multiple English accents** with FFmpeg tempo control."
+    ),
+    "offline": (
+        "🟢 **Offline System TTS (Active):** 100% local OS speech synthesis (zero internet required). "
+        "Ideal for fast offline English drafts and previews."
+    ),
+    "parler": (
+        "🟢 **Indic-Parler-TTS (Active):** Expressive AI4Bharat Hugging Face neural model "
+        "supporting **Hindi & Indian languages** with prompt-styled narration."
+    ),
+}
 
-डॉ. कबीर ने इस रहस्य को सुलझाने की ठानी। उन्होंने अपने साथ एक टॉर्च और एक डायरी ली और हवेली की ओर चल पड़े।
-जैसे ही उन्होंने हवेली का भारी लकड़ी का दरवाज़ा धकेला, अंदर का दृश्य देखकर उनके होश उड़ गए!"""
+SAMPLE_SCRIPTS: Dict[str, str] = {
+    "hindi": """# काली हवेली का रहस्य
+
+रात के बारह बज चुके थे। पहाड़ी रास्ते पर घना कोहरा छाया हुआ था और दूर-दूर तक कोई परिंदा भी नज़र नहीं आ रहा था।
+
+डॉ. कबीर अपनी पुरानी जीप रोककर बाहर निकले। सामने खड़ी थी वह प्राचीन 'काली हवेली', जिसके बारे में गाँव में कई खौफनाक किस्से मशहूर थे।
+
+जैसे ही उन्होंने हवेली का भारी लोहे का दरवाज़ा छुआ, वह भयानक चरमराहट के साथ खुद-ब-खुद खुल गया! अंदर का सन्नाटा बाहर की हवा से भी ज़्यादा डरावना था।""",
+    "hinglish": """Raat ke 2 baje the, aur shehar ki sabse purani library mein sirf ek table lamp jal raha tha.
+
+Aarav ne apni diary kholi, jisme pichle chaalis saalon ke sabse bade unsolved cases chhupe the. Suddenly, piche ke corridor se kisi ke footsteps ki aahat aayi!
+
+Kya koi aur bhi ussi file ki talaash mein tha, ya yeh library ka apna koi dark secret tha?""",
+    "english": """At precisely midnight, the fog rolled over Blackwood Pier, swallowing the harbor lights one by one.
+
+Detective Vance adjusted his coat and stepped onto the creaking wooden planks. For twelve years, no ship had returned from Sector Nine—until tonight.
+
+A faint Morse code signal blinked from the abandoned lighthouse ahead. Someone was still inside.""",
+}
+
+CUSTOM_CSS = """
+.kv-header {
+    background: linear-gradient(135deg, #1e1b4b 0%, #312e81 55%, #0f172a 100%);
+    border: 1px solid rgba(129, 140, 248, 0.35);
+    border-radius: 16px;
+    padding: 24px 28px;
+    margin-bottom: 18px;
+    color: #f8fafc;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.25);
+}
+.kv-header h1 {
+    margin: 0 0 6px 0 !important;
+    font-size: 2.0rem !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.02em;
+    color: #ffffff !important;
+}
+.kv-header p {
+    margin: 0 0 12px 0 !important;
+    color: #cbd5e1 !important;
+    font-size: 1.0rem !important;
+}
+.kv-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.kv-badge {
+    display: inline-block;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #e0e7ff;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+.kv-engine-card {
+    background: rgba(99, 102, 241, 0.08);
+    border-left: 4px solid #6366f1;
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-top: 6px;
+    margin-bottom: 10px;
+    font-size: 0.9rem;
+}
+.kv-footer {
+    text-align: center;
+    padding: 18px 12px 8px 12px;
+    margin-top: 20px;
+    border-top: 1px solid rgba(148, 163, 184, 0.25);
+    font-size: 0.95rem;
+    color: #64748b;
+}
+.kv-footer strong {
+    color: #4f46e5;
+    font-weight: 700;
+}
+"""
+
+
+def _read_uploaded_script(file_input: Any) -> Optional[str]:
+    """Read UTF-8 text from an uploaded Gradio file input."""
+    if file_input is None:
+        return None
+    file_path = getattr(file_input, "name", None) or str(file_input)
+    if isinstance(file_path, str) and os.path.exists(file_path):
+        try:
+            return Path(file_path).read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            return Path(file_path).read_text(encoding="utf-8-sig")
+    return None
+
+
+def on_engine_change(engine_choice: str) -> Tuple[Any, str]:
+    """Update voice dropdown choices and engine info card when user switches TTS engine."""
+    voices = get_voices_for_engine(engine_choice)
+    default_voice = voices[0][1] if voices else "hi-IN-MadhurNeural"
+    info_md = ENGINE_DETAILS.get(engine_choice, f"🟢 **{engine_choice.upper()}** engine active.")
+    return gr.update(choices=voices, value=default_voice), info_md
+
+
+def on_switch_voice(engine_choice: str, current_voice: str) -> Tuple[Any, str]:
+    """Cycle to the next available voice for the currently selected TTS engine."""
+    voices = get_voices_for_engine(engine_choice)
+    if not voices:
+        return gr.update(), "⚠️ No voices available to switch for this engine."
+
+    voice_ids = [v[1] for v in voices]
+    try:
+        idx = voice_ids.index(current_voice)
+        next_idx = (idx + 1) % len(voice_ids)
+    except ValueError:
+        next_idx = 0
+
+    next_label, next_id = voices[next_idx]
+    return gr.update(value=next_id), f"🔄 Switched voice to **{next_label}** (`{next_id}`)"
+
+
+def on_preview_voice(
+    engine_choice: str,
+    voice_choice: str,
+    speed_percent: int,
+    pitch_hz: int,
+    volume_percent: int,
+    text_input: str,
+) -> Tuple[Optional[str], str]:
+    """Generate a quick 1-sentence audio sample so the user can audition a voice immediately."""
+    cleaned = clean_text(text_input or "")
+    sentences = split_into_sentences(cleaned) if cleaned else []
+
+    offline_note = ""
+    if engine_choice == "offline":
+        # Windows/OS offline voices typically require Latin text unless a Hindi OS voice pack is installed
+        first_sent = sentences[0][:220] if sentences else ""
+        if first_sent and not any("\u0900" <= ch <= "\u097f" for ch in first_sent):
+            sample_text = first_sent
+        else:
+            sample_text = "Welcome to KathaVox Studio. This is a quick offline voice preview."
+            if first_sent:
+                offline_note = " *(Previewed in English for OS offline voice compatibility)*"
+    elif sentences:
+        sample_text = sentences[0][:220]
+    else:
+        sample_text = "नमस्कार दोस्तों, कथावॉक्स स्टूडियो में आपका स्वागत है।"
+
+    rate_str = f"{speed_percent:+d}%" if speed_percent != 0 else "+0%"
+    pitch_str = f"{pitch_hz:+d}Hz" if pitch_hz != 0 else "+0Hz"
+    vol_str = f"{volume_percent:+d}%" if volume_percent != 0 else "+0%"
+
+    out_dir = Path("out")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    preview_path = str(out_dir / f"preview_{engine_choice}.mp3")
+
+    try:
+        config = NarratorConfig(
+            engine=engine_choice,
+            voice=voice_choice,
+            rate=rate_str,
+            pitch=pitch_str,
+            volume=vol_str,
+        )
+        engine = get_engine(config)
+        engine.synthesize(sample_text, preview_path)
+        return preview_path, (
+            f"🔊 **Voice Preview Ready** — Engine: `{engine_choice.upper()}` · "
+            f"Voice: `{voice_choice}` · Speed: `{rate_str}`{offline_note}"
+        )
+    except Exception as e:
+        logger.exception("Voice preview failed")
+        return None, f"❌ Preview failed for `{engine_choice}` / `{voice_choice}`: {e}"
 
 
 def generate_narration(
@@ -45,183 +235,270 @@ def generate_narration(
     file_input: Any,
     engine_choice: str,
     voice_choice: str,
+    output_format: str,
     speed_percent: int,
     pitch_hz: int,
+    volume_percent: int,
     sentence_pause: int,
     paragraph_pause: int,
-) -> Tuple[Optional[str], Optional[str], Optional[str], str]:
-    """Generate audio and SRT subtitles from Gradio UI inputs.
-
-    Returns:
-        (audio_file_path, srt_file_path, srt_preview_text, status_message)
-    """
-    script = text_input
-    # Prefer uploaded file content if provided
-    if file_input is not None:
-        file_path = getattr(file_input, "name", None) or str(file_input)
-        if isinstance(file_path, str) and os.path.exists(file_path):
-            try:
-                with open(file_path, "r", encoding="utf-8") as f:
-                    script = f.read()
-            except UnicodeDecodeError:
-                with open(file_path, "r", encoding="utf-8-sig") as f:
-                    script = f.read()
+    max_chars: int,
+    progress=gr.Progress(track_tqdm=False),
+) -> Tuple[Optional[str], Optional[str], Optional[str], Optional[str], str]:
+    """Generate full narration audio and synchronized SRT subtitles."""
+    script = _read_uploaded_script(file_input) or text_input
 
     if not script or not script.strip():
-        return None, None, None, "⚠️ Please provide some story text or upload a .txt script file."
+        return None, None, None, None, "⚠️ Please enter a story script or upload a `.txt` file."
 
-    # Format rate and pitch
     rate_str = f"{speed_percent:+d}%" if speed_percent != 0 else "+0%"
     pitch_str = f"{pitch_hz:+d}Hz" if pitch_hz != 0 else "+0Hz"
+    vol_str = f"{volume_percent:+d}%" if volume_percent != 0 else "+0%"
+    fmt = (output_format or "mp3").lower().strip()
 
-    # Setup config
     out_dir = Path("out")
     out_dir.mkdir(parents=True, exist_ok=True)
-    out_audio = str(out_dir / "web_story.mp3")
-    out_srt = str(out_dir / "web_story.srt")
+    out_audio = str(out_dir / f"kathavox_story.{fmt}")
+    out_srt = str(out_dir / "kathavox_story.srt")
 
     config = NarratorConfig(
         engine=engine_choice,
         voice=voice_choice,
         rate=rate_str,
         pitch=pitch_str,
-        sentence_pause_ms=sentence_pause,
-        paragraph_pause_ms=paragraph_pause,
+        volume=vol_str,
+        sentence_pause_ms=int(sentence_pause),
+        paragraph_pause_ms=int(paragraph_pause),
+        max_chars=int(max_chars),
+        output_format=fmt,
     )
 
+    def _on_progress(step: int, total: int, msg: str) -> None:
+        progress(step / max(1, total), desc=msg)
+
     try:
+        progress(0.05, desc=f"Initializing {engine_choice.upper()} engine...")
         pipeline = NarrationPipeline(config)
         result = pipeline.process_script(
             script_text=script,
             output_audio_path=out_audio,
             generate_srt=True,
             output_srt_path=out_srt,
+            progress_callback=_on_progress,
         )
 
         srt_content = ""
         if result.srt_path and os.path.exists(result.srt_path):
-            with open(result.srt_path, "r", encoding="utf-8") as f:
-                srt_content = f.read()
+            srt_content = Path(result.srt_path).read_text(encoding="utf-8")
 
         dur_sec = result.duration_ms / 1000.0
         status = (
-            f"✅ **Narration Generated Successfully!**\n\n"
-            f"- **Duration:** {dur_sec:.2f} seconds ({result.duration_ms} ms)\n"
-            f"- **Chunks:** {result.chunk_count} (Cached reused: {result.cached_chunks_count})\n"
-            f"- **Subtitle Cues:** {result.cues_count}\n"
-            f"- **Loudness:** Target -16 LUFS applied."
+            f"✅ **Production Complete — {APP_NAME}**\n\n"
+            f"| Metric | Details |\n"
+            f"|---|---|\n"
+            f"| **Engine & Voice** | `{engine_choice.upper()}` · `{voice_choice}` |\n"
+            f"| **Total Duration** | `{dur_sec:.2f}s` (`{result.duration_ms} ms`) |\n"
+            f"| **Chunks** | `{result.chunk_count}` total (`{result.cached_chunks_count}` from cache) |\n"
+            f"| **Subtitles** | `{result.cues_count}` aligned SRT cues |\n"
+            f"| **Audio Spec** | `{fmt.upper()}` · Normalized to `-16 LUFS` |"
         )
 
-        return result.audio_path, result.srt_path, srt_content, status
+        return result.audio_path, result.audio_path, result.srt_path, srt_content, status
 
     except Exception as e:
         logger.exception("Gradio generation failed")
-        return None, None, None, f"❌ Error generating narration: {str(e)}"
+        return None, None, None, None, f"❌ **Error generating narration:** {str(e)}"
 
 
 def build_app() -> gr.Blocks:
-    """Build the Gradio UI interface Blocks application."""
-    with gr.Blocks(title="Narrator TTS Studio") as app:
-        gr.Markdown(
-            """
-            # 🎙️ Narrator: YouTube Storytelling TTS Studio
-            Transform long Hindi, English, and Hinglish stories into professional narration audio (.mp3)
-            with aligned subtitles (.srt) ready to drag-and-drop into **CapCut** or Premiere Pro.
+    """Build the KathaVox Studio Gradio Blocks interface."""
+    engine_choices = get_available_engines(include_uninstalled=False)
+    default_engine = engine_choices[0][1]
+    initial_voices = get_voices_for_engine(default_engine)
+    default_voice = initial_voices[0][1] if initial_voices else "hi-IN-MadhurNeural"
+
+    with gr.Blocks(title=f"{APP_NAME} — By DevRitesh") as app:
+        gr.HTML(
+            f"""
+            <div class="kv-header">
+                <h1>🎙️ {APP_NAME}</h1>
+                <p>{APP_TAGLINE} — Convert Hindi, English &amp; Hinglish scripts into broadcast-ready narration and synchronized subtitles.</p>
+                <div class="kv-badges">
+                    <span class="kv-badge">100% Free &amp; Open-Source</span>
+                    <span class="kv-badge">Multi-Engine TTS</span>
+                    <span class="kv-badge">Hindi Danda &amp; Hinglish Smart Chunker</span>
+                    <span class="kv-badge">-16 LUFS Loudness</span>
+                    <span class="kv-badge">Synchronized .SRT</span>
+                    <span class="kv-badge">By DevRitesh</span>
+                </div>
+            </div>
             """
         )
 
-        with gr.Row():
-            # Left column: Controls & Script Input
-            with gr.Column(scale=3):
-                with gr.Tab("✍️ Enter Script"):
-                    text_input = gr.Textbox(
-                        label="Story Script (Hindi, English, or Hinglish)",
-                        value=SAMPLE_STORY_HINDI,
-                        lines=10,
-                        placeholder="Paste your story text here with Hindi danda (।) or English punctuation...",
+        with gr.Row(equal_height=False):
+            # Left column: Studio Controls & Script Editor
+            with gr.Column(scale=7):
+                with gr.Group():
+                    with gr.Tabs():
+                        with gr.Tab("✍️ Story Script Editor"):
+                            text_input = gr.Textbox(
+                                label="Story Script (Hindi Devanagari, English, or Hinglish)",
+                                value=SAMPLE_SCRIPTS["hindi"],
+                                lines=10,
+                                placeholder="Paste or write your story here. Supports Hindi danda (।), dialogue quotes, and paragraphs...",
+                            )
+                            with gr.Row():
+                                sample_hi_btn = gr.Button("🇮🇳 Load Hindi Mystery", size="sm")
+                                sample_hinglish_btn = gr.Button("🌐 Load Hinglish Thriller", size="sm")
+                                sample_en_btn = gr.Button("🇬🇧 Load English Noir", size="sm")
+
+                        with gr.Tab("📁 Upload .TXT Script"):
+                            file_input = gr.File(
+                                label="Upload Story Script (.txt, UTF-8)",
+                                file_types=[".txt"],
+                            )
+
+                with gr.Group():
+                    gr.Markdown("### 🎛️ Engine & Voice Selection")
+                    with gr.Row():
+                        engine_choice = gr.Dropdown(
+                            label="TTS Engine",
+                            choices=engine_choices,
+                            value=default_engine,
+                            scale=3,
+                        )
+                        output_format = gr.Dropdown(
+                            label="Export Format",
+                            choices=[("MP3 (192 kbps)", "mp3"), ("WAV (Lossless)", "wav")],
+                            value="mp3",
+                            scale=1,
+                        )
+
+                    engine_info_box = gr.Markdown(
+                        value=ENGINE_DETAILS[default_engine],
+                        elem_classes=["kv-engine-card"],
                     )
 
-                with gr.Tab("📁 Upload Script File"):
-                    file_input = gr.File(
-                        label="Upload .txt File (UTF-8)",
-                        file_types=[".txt"],
-                    )
+                    with gr.Row():
+                        voice_choice = gr.Dropdown(
+                            label="Narrator Voice (Select or Switch)",
+                            choices=initial_voices,
+                            value=default_voice,
+                            allow_custom_value=True,
+                            scale=4,
+                        )
+                        switch_voice_btn = gr.Button("🔄 Switch Voice", variant="secondary", scale=1)
+                        preview_voice_btn = gr.Button("🔊 Preview", variant="secondary", scale=1)
 
-                with gr.Row():
-                    engine_choice = gr.Dropdown(
-                        label="TTS Engine",
-                        choices=[
-                            ("Edge TTS (Free Microsoft Neural)", "edge"),
-                            ("Indic-Parler-TTS (Hugging Face GPU)", "parler"),
-                            ("Kokoro-82M (Future Stub)", "kokoro"),
-                        ],
-                        value="edge",
-                    )
-                    voice_choice = gr.Dropdown(
-                        label="Narrator Voice",
-                        choices=[(name, val) for name, val in POPULAR_VOICES],
-                        value="hi-IN-MadhurNeural",
-                    )
+                with gr.Accordion("🎚️ Voice Pacing, Pitch & Pause Controls", open=False):
+                    with gr.Row():
+                        speed_slider = gr.Slider(
+                            label="Speech Speed (%)",
+                            minimum=-50,
+                            maximum=50,
+                            value=-5,
+                            step=5,
+                            info="-5% to -10% creates natural suspenseful storytelling",
+                        )
+                        pitch_slider = gr.Slider(
+                            label="Pitch Adjustment (Hz)",
+                            minimum=-20,
+                            maximum=20,
+                            value=0,
+                            step=1,
+                            info="Supported by Edge Neural TTS",
+                        )
+                        volume_slider = gr.Slider(
+                            label="Volume Gain (%)",
+                            minimum=-50,
+                            maximum=50,
+                            value=0,
+                            step=5,
+                        )
 
-                with gr.Row():
-                    speed_slider = gr.Slider(
-                        label="Speech Speed (%)",
-                        minimum=-50,
-                        maximum=50,
-                        value=0,
-                        step=5,
-                        info="-5% to -10% gives a natural suspenseful storytelling pace",
-                    )
-                    pitch_slider = gr.Slider(
-                        label="Pitch Adjustment (Hz)",
-                        minimum=-20,
-                        maximum=20,
-                        value=0,
-                        step=1,
-                    )
+                    with gr.Row():
+                        sentence_pause_slider = gr.Slider(
+                            label="Sentence Pause (ms)",
+                            minimum=0,
+                            maximum=1500,
+                            value=300,
+                            step=50,
+                        )
+                        paragraph_pause_slider = gr.Slider(
+                            label="Paragraph Pause (ms)",
+                            minimum=0,
+                            maximum=2500,
+                            value=600,
+                            step=50,
+                        )
+                        max_chars_slider = gr.Slider(
+                            label="Max Chunk Size (chars)",
+                            minimum=200,
+                            maximum=1200,
+                            value=600,
+                            step=50,
+                        )
 
-                with gr.Row():
-                    sentence_pause_slider = gr.Slider(
-                        label="Sentence Pause (ms)",
-                        minimum=100,
-                        maximum=1000,
-                        value=300,
-                        step=50,
-                        info="Pause between sentences within paragraph",
-                    )
-                    paragraph_pause_slider = gr.Slider(
-                        label="Paragraph Pause (ms)",
-                        minimum=200,
-                        maximum=2000,
-                        value=600,
-                        step=50,
-                        info="Pause between separate paragraphs",
-                    )
+                generate_btn = gr.Button(
+                    "🚀 Generate Full Narration & Subtitles",
+                    variant="primary",
+                    size="lg",
+                )
 
-                generate_btn = gr.Button("🚀 Generate Narration & Subtitles", variant="primary", size="lg")
-
-            # Right column: Output Audio, Subtitles, and Downloads
-            with gr.Column(scale=2):
-                status_box = gr.Markdown(value="*Click 'Generate Narration' to start...*")
+            # Right column: Studio Preview, Player, Subtitles & Downloads
+            with gr.Column(scale=5):
+                status_box = gr.Markdown(
+                    value="*Ready. Select your engine and voice, then click **Preview** or **Generate**.*"
+                )
 
                 audio_player = gr.Audio(
-                    label="Narration Audio Player",
+                    label="🎧 Studio Audio Player",
                     type="filepath",
                     interactive=False,
                 )
 
                 with gr.Row():
-                    download_audio_btn = gr.File(label="Download MP3 Audio")
-                    download_srt_btn = gr.File(label="Download CapCut Subtitles (.srt)")
+                    download_audio_btn = gr.File(label="⬇️ Download Audio (MP3/WAV)")
+                    download_srt_btn = gr.File(label="⬇️ Download Subtitles (.srt)")
 
                 srt_preview = gr.Textbox(
-                    label="SRT Subtitles Preview",
-                    lines=8,
+                    label="📝 Synchronized SRT Subtitles Preview",
+                    lines=11,
                     interactive=False,
-                    placeholder="Subtitles with timestamps will appear here...",
+                    placeholder="Timestamped SRT subtitles will appear here...",
                 )
 
-        # Connect button click
+        # Sample script loaders
+        sample_hi_btn.click(lambda: SAMPLE_SCRIPTS["hindi"], outputs=[text_input])
+        sample_hinglish_btn.click(lambda: SAMPLE_SCRIPTS["hinglish"], outputs=[text_input])
+        sample_en_btn.click(lambda: SAMPLE_SCRIPTS["english"], outputs=[text_input])
+
+        # Engine & Voice switching events
+        engine_choice.change(
+            fn=on_engine_change,
+            inputs=[engine_choice],
+            outputs=[voice_choice, engine_info_box],
+        )
+
+        switch_voice_btn.click(
+            fn=on_switch_voice,
+            inputs=[engine_choice, voice_choice],
+            outputs=[voice_choice, status_box],
+        )
+
+        preview_voice_btn.click(
+            fn=on_preview_voice,
+            inputs=[
+                engine_choice,
+                voice_choice,
+                speed_slider,
+                pitch_slider,
+                volume_slider,
+                text_input,
+            ],
+            outputs=[audio_player, status_box],
+        )
+
+        # Full generation event
         generate_btn.click(
             fn=generate_narration,
             inputs=[
@@ -229,26 +506,29 @@ def build_app() -> gr.Blocks:
                 file_input,
                 engine_choice,
                 voice_choice,
+                output_format,
                 speed_slider,
                 pitch_slider,
+                volume_slider,
                 sentence_pause_slider,
                 paragraph_pause_slider,
+                max_chars_slider,
             ],
             outputs=[
                 audio_player,
                 download_audio_btn,
+                download_srt_btn,
                 srt_preview,
                 status_box,
             ],
         )
 
-        gr.Markdown(
-            """
-            ---
-            ### 💡 Tips for YouTube Creators:
-            1. **CapCut Import:** Simply drag the `.mp3` and the `.srt` directly into CapCut. Captions will automatically synchronize with the voice!
-            2. **Suspense & Drama:** Set Speech Speed to **-5%** or **-10%** and Paragraph Pause to **700ms** for natural thriller/mystery pacing.
-            3. **Resilience:** If network drops midway, re-clicking Generate resumes instantly from the chunk cache!
+        gr.HTML(
+            f"""
+            <div class="kv-footer">
+                <strong>{APP_NAME}</strong> &bull; AI Storytelling Narration &amp; Subtitle Suite &bull;
+                <strong>By DevRitesh</strong>
+            </div>
             """
         )
 
@@ -259,22 +539,31 @@ def launch(
     server_name: Optional[str] = None,
     server_port: Optional[int] = None,
     share: Optional[bool] = None,
+    app_instance: Optional[gr.Blocks] = None,
 ) -> None:
-    """Launch the Gradio Web application with environment-aware deployment defaults.
+    """Launch KathaVox Studio Gradio Web application with environment-aware deployment defaults."""
+    host = server_name or os.environ.get("SERVER_NAME") or os.environ.get("GRADIO_SERVER_NAME", "0.0.0.0")
+    port = server_port or int(os.environ.get("PORT") or os.environ.get("GRADIO_SERVER_PORT", "7860"))
+    public_share = (
+        share
+        if share is not None
+        else (os.environ.get("GRADIO_SHARE", "false").lower() in ("true", "1"))
+    )
 
-    Args:
-        server_name: Host interface ('0.0.0.0' for Docker/Cloud, '127.0.0.1' for local only).
-        server_port: Listening port (auto-detects PORT environment variable on PaaS).
-        share: Whether to generate a public gradio.live link.
-    """
-    host = server_name or os.environ.get("SERVER_NAME", "0.0.0.0")
-    port = server_port or int(os.environ.get("PORT", "7860"))
-    public_share = share if share is not None else (os.environ.get("GRADIO_SHARE", "false").lower() in ("true", "1"))
-
-    app = build_app()
+    app = app_instance if app_instance is not None else build_app()
+    theme = gr.themes.Soft(primary_hue="indigo", secondary_hue="slate")
     display_host = "localhost" if host == "0.0.0.0" else host
-    print(f"\n🚀 Launching Narrator TTS Studio at http://{display_host}:{port} (binding {host}:{port})\n", flush=True)
-    app.launch(server_name=host, server_port=port, share=public_share)
+    print(
+        f"\n🚀 Launching {APP_NAME} (By DevRitesh) at http://{display_host}:{port} (binding {host}:{port})\n",
+        flush=True,
+    )
+    app.launch(
+        server_name=host,
+        server_port=port,
+        share=public_share,
+        theme=theme,
+        css=CUSTOM_CSS,
+    )
 
 
 if __name__ == "__main__":

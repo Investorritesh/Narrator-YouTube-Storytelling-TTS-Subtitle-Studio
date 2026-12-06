@@ -24,7 +24,7 @@ def create_parser() -> argparse.ArgumentParser:
     """Create and configure the CLI argument parser."""
     parser = argparse.ArgumentParser(
         prog="narrator",
-        description="Production-grade TTS narration tool for YouTube storytelling channels.",
+        description="KathaVox Studio (By DevRitesh) — Production-grade TTS narration & subtitle tool for YouTube storytellers.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
 
@@ -43,7 +43,7 @@ def create_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--srt",
         action="store_true",
-        help="Generate synchronized .srt subtitle file for CapCut/YouTube.",
+        help="Generate synchronized .srt subtitle file.",
     )
     parser.add_argument(
         "--srt-output",
@@ -56,9 +56,9 @@ def create_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--engine", "-e",
         type=str,
-        choices=["edge", "parler", "kokoro"],
+        choices=["edge", "kokoro", "gtts", "offline", "parler"],
         default=None,
-        help="TTS engine: 'edge' (free Microsoft neural), 'parler' (Indic HF model), or 'kokoro' (stub).",
+        help="TTS engine: 'edge' (Microsoft Neural), 'kokoro' (local ONNX), 'gtts' (Google TTS), 'offline' (OS SAPI5/eSpeak), or 'parler' (Indic HF model).",
     )
     parser.add_argument(
         "--voice",
@@ -281,9 +281,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         logger.error(f"Input file '{args.input}' is empty!")
         return 1
 
-    print("\n" + "=" * 60)
-    print(" 🎙️  NARRATOR: High Quality Story Narration Generator")
-    print("=" * 60)
+    print("\n" + "=" * 62)
+    print(" 🎙️  KATHAVOX STUDIO — AI Storytelling & Subtitle Engine")
+    print("     By DevRitesh")
+    print("=" * 62)
     print(f" • Input Script : {args.input} ({len(script_text)} chars)")
     print(f" • Output Audio : {args.output}")
     print(f" • Subtitles SRT: {args.srt} ({args.srt_output or Path(args.output).with_suffix('.srt')})")
@@ -310,7 +311,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(f" • Total Chunks   : {result.chunk_count} (Cached reused: {result.cached_chunks_count})")
         if result.srt_path:
             print(f" • Subtitles file : {result.srt_path} ({result.cues_count} cues)")
-            print("   👉 Ready to import into CapCut or Premiere Pro!")
+            print("   👉 Synchronized SRT subtitles generated!")
+        print("   ✨ By DevRitesh")
         print("✨" * 30 + "\n")
         return 0
 

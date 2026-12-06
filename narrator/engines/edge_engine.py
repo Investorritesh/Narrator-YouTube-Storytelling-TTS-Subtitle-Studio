@@ -15,11 +15,15 @@ logger = logging.getLogger(__name__)
 
 # Recommended storytelling voices
 RECOMMENDED_VOICES = {
-    "hi-IN-MadhurNeural": "Hindi (India) - Male, natural storytelling voice",
-    "hi-IN-SwaraNeural": "Hindi (India) - Female, warm expressive voice",
-    "en-IN-NeerjaNeural": "English (India) - Female, Indian accent",
-    "en-IN-PrabhatNeural": "English (India) - Male, Indian accent",
-    "en-US-GuyNeural": "English (US) - Male, deep narration voice",
+    "hi-IN-MadhurNeural": "Hindi (India) - Male, deep natural storyteller",
+    "hi-IN-SwaraNeural": "Hindi (India) - Female, warm expressive narrator",
+    "en-IN-NeerjaExpressiveNeural": "English (India) - Female, dramatic expressive voice",
+    "en-IN-NeerjaNeural": "English (India) - Female, clear Indian accent",
+    "en-IN-PrabhatNeural": "English (India) - Male, professional Indian accent",
+    "en-US-AndrewMultilingualNeural": "Multilingual (Hindi + English) - Male, natural storyteller",
+    "en-US-AvaMultilingualNeural": "Multilingual (Hindi + English) - Female, engaging narrator",
+    "en-GB-RyanNeural": "English (UK) - Male, cinematic thriller voice",
+    "en-US-GuyNeural": "English (US) - Male, deep documentary voice",
     "en-US-JennyNeural": "English (US) - Female, clear narration voice",
 }
 
